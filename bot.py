@@ -7,7 +7,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 import pytz
-import libsql
+import turso_serverless
 
 from flask import Flask, request
 import telebot
@@ -26,8 +26,12 @@ if not ADMIN_ID:
 if not WEBHOOK_URL:
     raise Exception("WEBHOOK_URL missing")
 
-ADMIN_ID = int(ADMIN_ID)
+try:
+    ADMIN_ID = int(ADMIN_ID)
+except (TypeError, ValueError) as e:
+    raise RuntimeError("ADMIN_ID must be a numeric Telegram user ID") from e
 WEBHOOK_URL = WEBHOOK_URL.rstrip("/")
+print("Starting Telegram bot application; required environment variables are present.")
 
 BRAND = "ТОП СЕРВІС"
 BANNER_PATH = os.getenv("BANNER_PATH", "banner.png")
@@ -69,11 +73,11 @@ timers_lock = threading.Lock()
 TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL")
 TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN")
 if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
-    raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must be configured")
+    raise RuntimeError("Missing required environment variables: TURSO_DATABASE_URL and/or TURSO_AUTH_TOKEN")
 
 
 def db_connect():
-    return libsql.connect(database=TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+    return turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
 
 
 @contextmanager
@@ -1309,7 +1313,9 @@ def setup_profile():
         print(f"Profile setup failed: {e}")
 
 
+print("Connecting to Turso and initializing schema...")
 init_db()
+print("Turso schema is ready.")
 for active_id, active_session in load_chats().items():
     if active_session.get("status") == "chat_active":
         reset_inactivity_timer(active_id)

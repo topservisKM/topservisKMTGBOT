@@ -3,4 +3,4 @@ pyTelegramBotAPI==4.31.0
 pytz==2026.2
 gunicorn==26.0.0
 turso_serverless
-
+requests
